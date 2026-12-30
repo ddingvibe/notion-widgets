@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="한국시간 시계와 공휴일 달력 위젯">
+  <title>미니멀 시계 · 달력 위젯</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif;
+      color: #171719; background: #fff; -webkit-font-smoothing: antialiased;
+      --gap: clamp(6px, 2vw, 12px);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 0; }
+    .widgets {
+      width: min(calc(100% - 8px), 708px, calc((100vh - 8px) * 2 + var(--gap)));
+      margin: 4px auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gap);
+    }
+    @supports (height: 100dvh) {
+      .widgets { width: min(calc(100% - 8px), 708px, calc((100dvh - 8px) * 2 + var(--gap))); }
+    }
+    .widget {
+      aspect-ratio: 1; min-width: 0; width: 100%;
+      display: grid; place-items: center;
+      border: 1px solid #eeeeef; border-radius: clamp(12px, 4.5vw, 27px);
+      background: #fff; container-type: inline-size;
+    }
+    /* Left panel: the analog clock. */
+    .face {
+      position: relative; width: 88%; aspect-ratio: 1; border-radius: 50%;
+      border: 1px solid #e6e6e8; background: #fbfbfc;
+      box-shadow: inset 0 0 8px rgba(0,0,0,.025); container-type: inline-size;
+    }
+    .tick, .number { position: absolute; transform: translate(-50%, -50%); }
+    .tick { width: .65%; height: 2.8%; background: #b7b7bc; border-radius: 999px; }
+    .tick.major { width: .95%; height: 4.3%; background: #48484c; }
+    .number {
+      font-size: clamp(7px, 3.75vw, 25px); font-size: 8.2cqi;
+      font-weight: 650; line-height: 1; letter-spacing: -.04em;
+      font-variant-numeric: tabular-nums; color: #171719;
+    }
+    .hand {
+      position: absolute; left: 50%; bottom: 50%; width: 100%; height: 50%;
+      translate: -50% 0; transform-origin: 50% 100%; pointer-events: none;
+    }
+    .hand::before {
+      content: ""; display: block; position: absolute; left: 50%; bottom: -4%;
+      translate: -50% 0; background: #222228; border-radius: 100px;
+    }
+    #hour { z-index: 2; }
+    #hour::before { height: 62%; width: 3.25%; }
+    #minute { z-index: 3; }
+    #minute::before { height: 88%; width: 2.1%; }
+    #second { z-index: 4; }
+    #second::before { height: 107%; width: .85%; bottom: -16%; background: #ec8c28; }
+    .axis {
+      position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      width: 4.7%; aspect-ratio: 1; border-radius: 50%; background: #222228;
+      display: grid; place-items: center;
+    }
+    .axis::after { content: ""; width: 53%; aspect-ratio: 1; border-radius: 50%; background: #ec8c28; }
+    /* Right panel: a complete calendar sized to the same square as the clock. */
+    .calendar-inner {
+      width: 90%; height: 90%; min-width: 0; min-height: 0;
+      display: grid; grid-template-rows: auto auto minmax(0, 1fr);
+      row-gap: clamp(2px, 1.1cqi, 5px);
+    }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; }
+    .heading { display: flex; align-items: baseline; column-gap: clamp(2px, 1.1cqi, 5px); flex-wrap: nowrap; min-width: 0; }
+    h1 { order: -1; white-space: nowrap; margin: 0; font-size: clamp(10px, 9.8cqi, 25px); font-weight: 730; line-height: 1.15; letter-spacing: -.06em; }
+    #year { font-size: clamp(6px, 5.65cqi, 13px); font-weight: 550; color: #96969b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .navGroup { display: flex; align-items: center; flex-shrink: 0; gap: 2px; }
+    .nav {
+      width: clamp(12px, 13.2cqi, 29px); height: clamp(12px, 13.2cqi, 29px);
+      border: 0; border-radius: clamp(4px, 4.2cqi, 10px); background: #f5f5f7; color: #353538;
+      cursor: pointer; padding: 0; display: grid; place-items: center; touch-action: manipulation;
+    }
+    .nav:hover { background: #e9e9ec; }
+    .nav:disabled { opacity: .3; cursor: default; }
+    .nav:focus-visible { outline: 2px solid #888; outline-offset: 1px; }
+    .chevron {
+      width: clamp(4px, 2.7cqi, 7px); height: clamp(4px, 2.7cqi, 7px); display: block;
+      border-top: 1.4px solid currentColor; border-right: 1.4px solid currentColor;
+      transform: rotate(225deg); margin-left: 1px;
+    }
+    #next .chevron { transform: rotate(45deg); margin-left: -1px; }
+    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; width: 100%; }
+    .weekdays span { display: grid; place-items: center; height: clamp(11px, 9cqi, 23px); color: #76767a; font-size: clamp(7px, 6.5cqi, 13px); font-weight: 650; }
+    .weekdays span:first-child { color: #d63d42; }
+    .weekdays span:last-child { color: #95959b; }
+    .days {
+      min-height: 0; grid-template-rows: repeat(var(--week-count, 6), minmax(0, 1fr));
+      align-items: center; justify-items: center;
+    }
+    .day {
+      display: flex; align-items: center; justify-content: center; aspect-ratio: 1;
+      width: min(100%, 10.4cqi, 35px); font-size: clamp(7px, 7.4cqi, 18px);
+      font-weight: 650; line-height: 1; color: #171719; font-variant-numeric: tabular-nums; letter-spacing: -.025em;
+    }
+    .day.saturday { color: #929298; }
+    .day.holiday { color: #d63d42; }
+    .day.today { background: #171719; color: #fff; border-radius: 50%; }
+  </style>
+</head>
+<body>
+  <main class="widgets" aria-label="시계와 달력">
+    <section class="widget clock-card" aria-label="아날로그 시계">
+    <div id="face" class="face" role="img" aria-label="한국시간">
+      <div id="hour" class="hand" aria-hidden="true"></div>
+      <div id="minute" class="hand" aria-hidden="true"></div>
+      <div id="second" class="hand" aria-hidden="true"></div>
+      <div class="axis" aria-hidden="true"></div>
+    </div>
+      </section>
+    <section class="widget calendar" aria-label="월간 달력">
+      <div class="calendar-inner">
+    <header>
+      <div class="heading" aria-live="polite"><div id="year"></div><h1 id="month"></h1></div>
+      <div class="navGroup">
+        <button id="prev" class="nav" aria-label="이전 월"><span class="chevron" aria-hidden="true"></span></button>
+        <button id="next" class="nav" aria-label="다음 월"><span class="chevron" aria-hidden="true"></span></button>
+      </div>
+    </header>
+    <div class="grid weekdays" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div id="days" class="grid days" role="group" aria-label="날짜"></div>
+        </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+    'use strict';
+    const face = document.getElementById('face');
+    const hour = document.getElementById('hour');
+    const minute = document.getElementById('minute');
+    const second = document.getElementById('second');
+    const pos = (degrees, radius) => {
+      const a = degrees * Math.PI / 180;
+      return {x: 50 + radius * Math.sin(a), y: 50 - radius * Math.cos(a)};
+    };
+    for (let i = 0; i < 60; i++) {
+      const tick = document.createElement('span');
+      const p = pos(i * 6, 45.9);
+      tick.className = 'tick' + (i % 5 === 0 ? ' major' : '');
+      tick.style.left = p.x + '%'; tick.style.top = p.y + '%';
+      tick.style.transform = 'translate(-50%, -50%) rotate(' + i * 6 + 'deg)';
+      tick.setAttribute('aria-hidden', 'true');
+      face.append(tick);
+    }
+    for (let i = 1; i <= 12; i++) {
+      const num = document.createElement('span');
+      const p = pos(i * 30, 34.6);
+      num.className = 'number'; num.textContent = i;
+      num.style.left = p.x + '%'; num.style.top = p.y + '%';
+      num.setAttribute('aria-hidden','true'); face.append(num);
+    }
+    // Seoul uses UTC+09:00; compute all three angles from the same instant.
+    function clockAngles(timestamp) {
+      const d = new Date(timestamp + 9 * 3600000);
+      const ss = d.getUTCSeconds() + d.getUTCMilliseconds()/1000;
+      const mm = d.getUTCMinutes() + ss/60;
+      const hh = (d.getUTCHours() % 12) + mm/60;
+      return {hour:hh*30, minute:mm*6, second:ss*6};
+    }
+    const fmt = new Intl.DateTimeFormat('ko-KR', {
+      timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit', second:'2-digit'
+    });
+    let lastLabel = '';
+    function draw(now = Date.now()) {
+      const angles = clockAngles(now);
+      hour.style.transform = 'rotate(' + angles.hour + 'deg)';
+      minute.style.transform = 'rotate(' + angles.minute + 'deg)';
+      second.style.transform = 'rotate(' + angles.second + 'deg)';
+      const label = '한국시간 ' + fmt.format(new Date(now));
+      if (label !== lastLabel) {
+        face.setAttribute('aria-label', label); lastLabel = label;
+      }
+    }
+    let timer = null;
+    function sync() {
+      if (timer !== null) { clearInterval(timer); timer = null; }
+      draw();
+      if (!document.hidden) timer = setInterval(draw, 50);
+    }
+    document.addEventListener('visibilitychange',sync); sync();
+      })();
+    (() => {
+'use strict';
+const months = Array.from({length:12}, (_, i) => (i+1)+'월');
+// Confirmed calendar data and special dates; 2028 is a preliminary almanac.
+// https://astro.kasi.re.kr/kor/life/post/calendarData?search_year=2025
+// https://astro.kasi.re.kr/kor/life/post/calendarData?year=2026
+// https://astro.kasi.re.kr/kor/life/post/calendarData?search_year=2027
+// https://astro.kasi.re.kr/kor/post/calendarData?search_year=2028
+// https://m.korea.kr/briefing/pressReleaseView.do?newsId=156758983
+const known = {
+  2025: {'01-01':'신정','01-27':'임시공휴일','01-28':'설날 연휴','01-29':'설날','01-30':'설날 연휴','03-01':'삼일절','03-03':'대체공휴일','05-05':'어린이날 · 부처님오신날','05-06':'대체공휴일','06-03':'대통령선거일','06-06':'현충일','08-15':'광복절','10-03':'개천절','10-05':'추석 연휴','10-06':'추석','10-07':'추석 연휴','10-08':'대체공휴일','10-09':'한글날','12-25':'성탄절'},
+  2026: {'01-01':'신정','02-16':'설날 연휴','02-17':'설날','02-18':'설날 연휴','03-01':'삼일절','03-02':'대체공휴일','05-01':'노동절','05-05':'어린이날','05-24':'부처님오신날','05-25':'대체공휴일','06-03':'지방선거일','06-06':'현충일','07-17':'제헌절','08-15':'광복절','08-17':'대체공휴일','09-24':'추석 연휴','09-25':'추석','09-26':'추석 연휴','10-03':'개천절','10-05':'대체공휴일','10-09':'한글날','12-25':'성탄절'},
+  2027: {'01-01':'신정','02-06':'설날 연휴','02-07':'설날','02-08':'설날 연휴','02-09':'대체공휴일','03-01':'삼일절','05-01':'노동절','05-03':'대체공휴일','05-05':'어린이날','05-13':'부처님오신날','06-06':'현충일','07-17':'제헌절','07-19':'대체공휴일','08-15':'광복절','08-16':'대체공휴일','09-14':'추석 연휴','09-15':'추석','09-16':'추석 연휴','10-03':'개천절','10-04':'대체공휴일','10-09':'한글날','10-11':'대체공휴일','12-25':'성탄절','12-27':'대체공휴일'},
+  2028: {'01-01':'신정','01-26':'설날 연휴','01-27':'설날','01-28':'설날 연휴','03-01':'삼일절','04-12':'국회의원선거일','05-01':'노동절','05-02':'부처님오신날','05-05':'어린이날','06-06':'현충일','07-17':'제헌절','08-15':'광복절','10-02':'추석 연휴','10-03':'추석 · 개천절','10-04':'추석 연휴','10-05':'대체공휴일','10-09':'한글날','12-25':'성탄절'}
+};
+const MIN = 2025, MAX = 2099;
+const kst = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const lunar = new Intl.DateTimeFormat('en-u-ca-dangi',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
+const iso = d => d.toISOString().slice(0,10);
+const date = (y,m,d) => new Date(Date.UTC(y,m,d,12));
+const advance = (d,n) => new Date(d.getTime()+n*86400000);
+const part = (format,d) => Object.fromEntries(format.formatToParts(d).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+const md = d => iso(d).slice(5);
+function current() {
+  const p = part(kst,new Date());
+  return {y:+p.year,m:+p.month-1,d:+p.day};
+}
+const holidayCache = new Map();
+function holidays(y) {
+  if (known[y]) return known[y];
+  if (holidayCache.has(y)) return holidayCache.get(y);
+  // Recurring statutory holidays estimated under the current law; later special holidays may require updates.
+  const base = new Map(), groups = [];
+  const single = (m,d,name,sub=true) => groups.push({dates:[date(y,m-1,d)],name,sub:sub?'weekend':'none'});
+  single(1,1,'신정',false); single(3,1,'삼일절'); single(5,1,'노동절');
+  single(5,5,'어린이날'); single(6,6,'현충일',false); single(7,17,'제헌절');
+  single(8,15,'광복절'); single(10,3,'개천절'); single(10,9,'한글날'); single(12,25,'성탄절');
+  for(let d=date(y,0,1);d.getUTCFullYear()===y;d=advance(d,1)){
+    const p=part(lunar,d);
+    if(p.month==='1' && p.day==='1') groups.push({dates:[advance(d,-1),d,advance(d,1)],name:'설날',sub:'sunday'});
+    if(p.month==='4' && p.day==='8') groups.push({dates:[d],name:'부처님오신날',sub:'weekend'});
+    if(p.month==='8' && p.day==='15') groups.push({dates:[advance(d,-1),d,advance(d,1)],name:'추석',sub:'sunday'});
+  }
+  for(const g of groups) for(const [i,d] of g.dates.entries()){
+    const key=iso(d); const name=g.dates.length===3 && i!==1 ? g.name+' 연휴' : g.name;
+    base.set(key,[...(base.get(key)||[]),name]);
+  }
+  const substitute = [];
+  for(const g of groups) {
+    if(g.sub==='none') continue;
+    const matches = g.dates.some(d => {
+      const weekday=d.getUTCDay();
+      return weekday===0 || (g.sub==='weekend' && weekday===6) || (base.get(iso(d)).length>1 && weekday>0 && weekday<6);
+    });
+    if(matches) substitute.push({g,d:advance(g.dates[g.dates.length-1],1)});
+  }
+  // If two holidays coincide on the same normal weekday, that overlap yields one substitute holiday.
+  const scheduled = new Set();
+  for(const s of substitute.sort((a,b)=>a.d-b.d)) {
+    const overlap=s.g.dates.find(d=>base.get(iso(d)).length>1 && d.getUTCDay()>0 && d.getUTCDay()<6);
+    if(overlap && scheduled.has(iso(overlap))) continue;
+    if(overlap) scheduled.add(iso(overlap));
+    let d=s.d;
+    while(d.getUTCDay()===0 || d.getUTCDay()===6 || base.has(iso(d))) d=advance(d,1);
+    base.set(iso(d),['대체공휴일']);
+  }
+  const result = Object.fromEntries([...base].filter(([k])=>k.startsWith(y+'-')).map(([k,v])=>[k.slice(5),v.join(' · ')]));
+  holidayCache.set(y,result); return result;
+}
+let today=current(), y=today.y, m=today.m;
+const el = id => document.getElementById(id);
+function render() {
+  el('year').textContent=y; el('month').textContent=months[m];
+  el('prev').disabled=y===MIN && m===0; el('next').disabled=y===MAX && m===11;
+  const first=date(y,m,1).getUTCDay(), last=date(y,m+1,0).getUTCDate(), publicDays=holidays(y);
+  el('days').style.setProperty('--week-count', String(Math.ceil((first + last) / 7)));
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<first;i++){const empty=document.createElement('span');empty.setAttribute('aria-hidden','true');frag.append(empty);}
+  for(let n=1;n<=last;n++){
+    const d=date(y,m,n), holiday=publicDays[md(d)], weekday=d.getUTCDay(), isToday=y===today.y && m===today.m && n===today.d;
+    const cell=document.createElement('span');
+    cell.className='day'+(weekday===6?' saturday':'')+((holiday||weekday===0)?' holiday':'')+(isToday?' today':'');
+    cell.textContent=n;
+    cell.setAttribute('aria-label',y+'년 '+(m+1)+'월 '+n+'일'+(holiday?', '+holiday:weekday===0?', 일요일':'')+(isToday?', 오늘':''));
+    if(holiday) cell.title=holiday;
+    if(isToday) cell.setAttribute('aria-current','date');
+    frag.append(cell);
+  }
+  el('days').replaceChildren(frag);
+}
+function move(n) {
+  const next=date(y,m+n,1);
+  if(next.getUTCFullYear()<MIN || next.getUTCFullYear()>MAX) return;
+  y=next.getUTCFullYear();m=next.getUTCMonth();render();
+}
+el('prev').addEventListener('click',()=>move(-1));
+el('next').addEventListener('click',()=>move(1));
+function updateToday(){
+  const old=today;today=current();
+  if(old.y!==today.y || old.m!==today.m || old.d!==today.d){
+    if(y===old.y && m===old.m){ y=today.y; m=today.m; }
+    render();
+  }
+}
+document.addEventListener('visibilitychange',updateToday);
+setInterval(updateToday,15000);
+render();
+
+    })();
+  </script>
+</body>
+</html>

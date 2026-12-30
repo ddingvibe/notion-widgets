@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="한국시간을 실시간으로 표시하는 미니멀 아날로그 시계">
+  <title>아날로그 시계 위젯</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif;
+      background: #fff; color: #171719; -webkit-font-smoothing: antialiased;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 0; }
+    .clock-card {
+      width: min(calc(100% - 12px), calc(100vh - 12px), 348px);
+      aspect-ratio: 1; margin: 6px auto;
+      padding: clamp(5px, 5.5vmin, 19px); background: #fff; border: 1px solid #eeeeef;
+      border-radius: clamp(12px, 8vmin, 28px); display: flex; align-items: center; justify-content: center;
+    }
+    .face {
+      position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%;
+      border: 1px solid #e6e6e8; background: #fbfbfc;
+      box-shadow: inset 0 0 8px rgba(0,0,0,.025); container-type: inline-size;
+    }
+    .tick, .number { position: absolute; transform: translate(-50%, -50%); }
+    .tick { width: .65%; height: 2.8%; background: #b7b7bc; border-radius: 999px; }
+    .tick.major { width: .95%; height: 4.3%; background: #48484c; }
+    .number {
+      font-size: clamp(7px, min(6.4vw, 6.4vh), 25px); font-size: 8.2cqi;
+      font-weight: 650; line-height: 1; letter-spacing: -.04em;
+      font-variant-numeric: tabular-nums; color: #171719;
+    }
+    .hand {
+      position: absolute; left: 50%; bottom: 50%; width: 100%; height: 50%;
+      translate: -50% 0; transform-origin: 50% 100%; pointer-events: none;
+    }
+    .hand::before {
+      content: ""; display: block; position: absolute; left: 50%; bottom: -4%;
+      translate: -50% 0; background: #222228; border-radius: 100px;
+    }
+    #hour { z-index: 2; }
+    #hour::before { height: 62%; width: 3.25%; }
+    #minute { z-index: 3; }
+    #minute::before { height: 88%; width: 2.1%; }
+    #second { z-index: 4; }
+    #second::before { height: 107%; width: .85%; bottom: -16%; background: #ec8c28; }
+    .axis {
+      position: absolute; z-index: 5; left: 50%; top: 50%;
+      transform: translate(-50%,-50%); width: 4.7%; aspect-ratio: 1;
+      border-radius: 50%; background: #222228; display: grid; place-items: center;
+    }
+    .axis::after {
+      content: ""; width: 53%; aspect-ratio: 1; border-radius: 50%; background: #ec8c28;
+    }
+    /* Fit a short Notion embed without clipping the circular face. */
+    @supports (height: 100dvh) {
+      .clock-card { width: min(calc(100% - 12px), calc(100dvh - 12px), 348px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="clock-card" aria-label="아날로그 시계 위젯">
+    <div id="face" class="face" role="img" aria-label="한국시간">
+      <div id="hour" class="hand" aria-hidden="true"></div>
+      <div id="minute" class="hand" aria-hidden="true"></div>
+      <div id="second" class="hand" aria-hidden="true"></div>
+      <div class="axis" aria-hidden="true"></div>
+    </div>
+  </main>
+  <script>
+    'use strict';
+    const face = document.getElementById('face');
+    const hour = document.getElementById('hour');
+    const minute = document.getElementById('minute');
+    const second = document.getElementById('second');
+    const pos = (degrees, radius) => {
+      const a = degrees * Math.PI / 180;
+      return {x: 50 + radius * Math.sin(a), y: 50 - radius * Math.cos(a)};
+    };
+    for (let i = 0; i < 60; i++) {
+      const tick = document.createElement('span');
+      const p = pos(i * 6, 45.9);
+      tick.className = 'tick' + (i % 5 === 0 ? ' major' : '');
+      tick.style.left = p.x + '%'; tick.style.top = p.y + '%';
+      tick.style.transform = 'translate(-50%, -50%) rotate(' + i * 6 + 'deg)';
+      tick.setAttribute('aria-hidden', 'true');
+      face.append(tick);
+    }
+    for (let i = 1; i <= 12; i++) {
+      const num = document.createElement('span');
+      const p = pos(i * 30, 34.6);
+      num.className = 'number'; num.textContent = i;
+      num.style.left = p.x + '%'; num.style.top = p.y + '%';
+      num.setAttribute('aria-hidden','true'); face.append(num);
+    }
+    // Seoul uses UTC+09:00; compute all three angles from the same instant.
+    function clockAngles(timestamp) {
+      const d = new Date(timestamp + 9 * 3600000);
+      const ss = d.getUTCSeconds() + d.getUTCMilliseconds()/1000;
+      const mm = d.getUTCMinutes() + ss/60;
+      const hh = (d.getUTCHours() % 12) + mm/60;
+      return {hour:hh*30, minute:mm*6, second:ss*6};
+    }
+    const fmt = new Intl.DateTimeFormat('ko-KR', {
+      timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit', second:'2-digit'
+    });
+    let lastLabel = '';
+    function draw(now = Date.now()) {
+      const angles = clockAngles(now);
+      hour.style.transform = 'rotate(' + angles.hour + 'deg)';
+      minute.style.transform = 'rotate(' + angles.minute + 'deg)';
+      second.style.transform = 'rotate(' + angles.second + 'deg)';
+      const label = '한국시간 ' + fmt.format(new Date(now));
+      if (label !== lastLabel) {
+        face.setAttribute('aria-label', label); lastLabel = label;
+      }
+    }
+    let timer = null;
+    function sync() {
+      if (timer !== null) { clearInterval(timer); timer = null; }
+      draw();
+      if (!document.hidden) timer = setInterval(draw, 50);
+    }
+    document.addEventListener('visibilitychange',sync); sync();
+  </script>
+</body>
+</html>

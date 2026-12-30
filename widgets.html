@@ -31,7 +31,7 @@
       border: 1px solid #eeeeef; border-radius: clamp(12px, 4.5vw, 27px);
       background: #fff; container-type: inline-size;
     }
-    /* Left panel: the analog clock. */
+    /* Right panel: the analog clock. */
     .face {
       position: relative; width: 88%; aspect-ratio: 1; border-radius: 50%;
       border: 1px solid #e6e6e8; background: #fbfbfc;
@@ -65,7 +65,7 @@
       display: grid; place-items: center;
     }
     .axis::after { content: ""; width: 53%; aspect-ratio: 1; border-radius: 50%; background: #ec8c28; }
-    /* Right panel: a complete calendar sized to the same square as the clock. */
+    /* Left panel: a complete calendar sized to the same square as the clock. */
     .calendar-inner {
       width: 90%; height: 90%; min-width: 0; min-height: 0;
       display: grid; grid-template-rows: auto auto minmax(0, 1fr);
@@ -109,15 +109,7 @@
   </style>
 </head>
 <body>
-  <main class="widgets" aria-label="시계와 달력">
-    <section class="widget clock-card" aria-label="아날로그 시계">
-    <div id="face" class="face" role="img" aria-label="한국시간">
-      <div id="hour" class="hand" aria-hidden="true"></div>
-      <div id="minute" class="hand" aria-hidden="true"></div>
-      <div id="second" class="hand" aria-hidden="true"></div>
-      <div class="axis" aria-hidden="true"></div>
-    </div>
-      </section>
+  <main class="widgets" aria-label="달력과 시계">
     <section class="widget calendar" aria-label="월간 달력">
       <div class="calendar-inner">
     <header>
@@ -131,6 +123,14 @@
     <div id="days" class="grid days" role="group" aria-label="날짜"></div>
         </div>
     </section>
+    <section class="widget clock-card" aria-label="아날로그 시계">
+    <div id="face" class="face" role="img" aria-label="한국시간">
+      <div id="hour" class="hand" aria-hidden="true"></div>
+      <div id="minute" class="hand" aria-hidden="true"></div>
+      <div id="second" class="hand" aria-hidden="true"></div>
+      <div class="axis" aria-hidden="true"></div>
+    </div>
+      </section>
   </main>
   <script>
     (() => {
